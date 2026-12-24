@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ear Bastard">
+<meta name="theme-color" content="#07070c">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="manifest" href="./manifest.json">
+<title>Ear Bastard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="./styles.css?v=1">
+</head>
+<body>
+
+<!-- ============ Tabs: roadmap, today, records ============ -->
+<main id="home" class="screen">
+  <button class="gear" id="gearBtn" aria-label="Settings">⚙️</button>
+  <section id="tab-road" hidden>
+    <h1 class="title"><span>EAR</span><span>BASTARD</span></h1>
+    <p class="tagline">HOME · COLOUR · CHANGES</p>
+    <div id="road"></div>
+  </section>
+  <section id="tab-today">
+    <div class="wordmark"><span>EAR</span> BASTARD</div>
+    <div id="today"></div>
+  </section>
+  <section id="tab-rec" hidden>
+    <div class="wordmark"><span>EAR</span> BASTARD</div>
+    <div id="records"></div>
+  </section>
+</main>
+<nav class="tabs" id="tabs">
+  <button data-t="road"><i>🗺️</i><b>ROADMAP</b></button>
+  <button data-t="today" class="fire"><i>🔥</i><b>TODAY</b></button>
+  <button data-t="rec"><i>🏆</i><b>RECORDS</b></button>
+</nav>
+
+<!-- ============ Meet a new sound ============ -->
+<main id="meet" class="screen drill" hidden>
+  <header class="rtop"><button class="out" data-quit>QUIT</button><div class="rtitle" id="mTitle"></div><div class="num" id="mNo"></div></header>
+  <div class="line"><i id="mLine"></i></div>
+  <div class="stagebox" id="mBody"></div>
+  <div class="mbtns" id="mBtns"></div>
+  <button class="go" id="mNext">NEXT</button>
+</main>
+
+<!-- ============ One sound at a time ============ -->
+<main id="one" class="screen drill" hidden>
+  <header class="rtop"><button class="out" data-quit>QUIT</button><div class="rtitle" id="oTitle"></div><div class="num" id="oNo"></div></header>
+  <div class="line"><i id="oLine"></i></div>
+  <div class="stagebox">
+    <div class="ask" id="oAsk"></div>
+    <button class="again" id="oPlay">🔊 PLAY AGAIN</button>
+    <button class="hintb" id="oHint"></button>
+    <div class="fb" id="oFb" aria-live="polite"></div>
+  </div>
+  <div class="pads" id="oPads"></div>
+  <button class="go" id="oNext" hidden>NEXT</button>
+</main>
+
+<!-- ============ Four bars with the band ============ -->
+<main id="bars" class="screen drill" hidden>
+  <header class="rtop"><button class="out" data-quit>QUIT</button>
+    <div class="beats" id="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="num" id="bNo"></div></header>
+  <div class="line"><i id="bLine"></i></div>
+  <div class="stagebox">
+    <div><div class="ask">THE KEY IS</div><div class="keybig" id="bKey"></div></div>
+    <div class="slots" id="slots"></div>
+    <div class="fb" id="bPrompt" aria-live="polite"></div>
+  </div>
+  <div class="pads" id="bPads"></div>
+  <div class="acts" id="acts"><button class="ghost" id="replayBtn">REPLAY</button><button class="go" id="goBtn">CHECK</button></div>
+</main>
+
+<!-- ============ Sheet: lesson, review, finished, settings ============ -->
+<div class="scrim" id="scrim" hidden><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+
+<script src="./music.js?v=1"></script>
+<script src="./course.js?v=1"></script>
+<script src="./app.js?v=1"></script>
+</body>
+</html>
