@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)], M
 
 /* ---------------- progress ---------------- */
 const KEY="ear-bastard-v1", DAYGOAL=10;
-const DEF={done:{},stats:{},box:{},days:{},tab:"today",names:"numbers",voicing:"auto",timed:false,walk:false,drums:true,bite:true,bpm:90};
+const DEF={done:{},stats:{},box:{},days:{},tab:"today",names:"numbers",voicing:"auto",timed:false,walk:false,drums:true,bite:true,bpm:90,piano:"steinway"};
 let S=(()=>{ try{ return {...DEF,...JSON.parse(localStorage.getItem(KEY)||"{}")}; }catch(e){ return {...DEF}; } })();
 const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(S)); }catch(e){} };
 const dayKey=(t=new Date())=>`${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,"0")}-${String(t.getDate()).padStart(2,"0")}`;
@@ -27,8 +27,14 @@ const due=()=>Object.keys(S.box).filter(k=>S.box[k].due<=dayNo()&&homeOf(k)).sor
 const weak=()=>Object.keys(S.stats).filter(k=>homeOf(k)).map(k=>({k,r:rate(k[0],k.slice(2))})).filter(x=>x.r!==null&&x.r<.85).sort((a,b)=>a.r-b.r);
 
 /* ---------------- sound ---------------- */
-const PIANO=[45,48,51,54,57,60,63,66,69,72,75,78,81,84], BASS=[24,27,31,34,38,41,45,48,52,55,57];
-const Snd={ ac:null, bufs:{}, live:new Set(), loading:null,
+const PIANOS={ // [note, how many cents the recording is out by, so it can be corrected]
+  steinway:{name:"Steinway",sub:"Warm, close-up grand",ks:[[44,-23],[46,11],[48,3],[50,1],[52,0],[54,-5],[56,-5],[58,-12],[60,-2],[62,-3],[64,-4],[66,-3],[68,-2],[70,-3],[72,-6],[74,-1],[76,2],[78,-2],[80,-3],[82,2],[84,3],[86,2]]},
+  yamaha:{name:"Yamaha",sub:"Clear, open concert grand",ks:[[45,-6],[48,-15],[51,-2],[54,-5],[57,1],[60,-1],[63,2],[66,-3],[69,0],[72,5],[75,3],[78,5],[81,8],[84,8]]},
+  upright:{name:"Upright",sub:"Living-room piano, homely",ks:[[45,-18],[48,-7],[51,-13],[54,-14],[57,-5],[60,-1],[63,-3],[66,-1],[69,-6],[72,-4],[75,5],[78,1],[81,1],[84,-4]]},
+  wurlitzer:{name:"Wurlitzer",sub:"Electric, soulful",ks:[[45,2],[51,10],[56,11],[61,1],[66,-2],[71,5],[73,0],[79,9],[85,0]]} };
+const BASS=[24,27,31,34,38,41,45,48,52,55,57];
+const PGAIN=1.6;
+const Snd={ ac:null, bufs:{}, live:new Set(), jobs:{},
   ctx(){ if(!this.ac){ this.ac=new (window.AudioContext||window.webkitAudioContext)({latencyHint:"interactive"}); this.wire();
       try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){} } // plays even with the iPhone's silent switch on
     if(this.ac.state!=="running") this.ac.resume(); return this.ac; },
@@ -42,19 +48,18 @@ const Snd={ ac:null, bufs:{}, live:new Set(), loading:null,
     sh.curve=Float32Array.from({length:1025},(_,i)=>Math.tanh((i/512-1)*5)); hp.type="highpass"; hp.frequency.value=170; lp.type="lowpass"; lp.frequency.value=1500;
     this.bass.connect(this.bite); this.bite.connect(sh).connect(hp).connect(lp).connect(g); this.mix(); },
   mix(){ if(this.bite) this.bite.gain.value=S.bite?1:0; },
-  load(){ if(this.loading) return this.loading; const c=this.ctx();
-    const files=[...PIANO.map(m=>"piano"+m),...BASS.map(m=>"bass"+m),"ride1","ride2","ride3","ride4","hh1","hh2"].filter(f=>!this.bufs[f]);
-    this.loading=Promise.all(files.map(async f=>{ const r=await fetch(`./audio/${f}.mp3`); if(!r.ok) throw new Error(f); const ab=await r.arrayBuffer();
+  /* One job per file, so switching pianos only fetches what's new; a failed file can be tried again. */
+  get(f){ const c=this.ctx(); return this.jobs[f]=this.jobs[f]||(async()=>{ const r=await fetch(`./audio/${f}.mp3`); if(!r.ok) throw new Error(f); const ab=await r.arrayBuffer();
       const b=await new Promise((ok,no)=>{ const p=c.decodeAudioData(ab,ok,no); if(p&&p.catch) p.catch(no); });
-      // find the attack (decoders add a little silence) and even out the level
-      const d=b.getChannelData(0); let pk=0; for(let i=0;i<d.length;i++) pk=Math.max(pk,Math.abs(d[i])); let i=0; while(i<d.length&&Math.abs(d[i])<pk*.04) i++;
-      this.bufs[f]={b,off:Math.max(0,i/b.sampleRate-.004),g:.8/(pk||1)}; })).catch(e=>{ this.loading=null; throw e; });
-    return this.loading; },
+      // find the attack (decoders add a little silence); the pianos are already matched for level, the rest are evened out here
+      const d=b.getChannelData(0), pre=/^[a-z]+/.exec(f)[0] in PIANOS; let pk=0; for(let i=0;i<d.length;i++) pk=Math.max(pk,Math.abs(d[i])); let i=0; while(i<d.length&&Math.abs(d[i])<pk*.04) i++;
+      this.bufs[f]={b,off:Math.max(0,i/b.sampleRate-.004),g:pre?PGAIN:.8/(pk||1)}; })().catch(e=>{ delete this.jobs[f]; throw e; }); },
+  async load(){ const p=PIANOS[S.piano]?S.piano:(S.piano="steinway"); await Promise.all([...PIANOS[p].ks.map(k=>p+k[0]),...BASS.map(m=>"bass"+m),"ride1","ride2","ride3","ride4","hh1","hh2"].map(f=>this.get(f))); this.now=p; },
   hit(f,bus,t,dur,vel,rate=1,rel=.09){ const c=this.ac, x=this.bufs[f]; if(!x) return; const s=c.createBufferSource(), g=c.createGain(); s.buffer=x.b; s.playbackRate.value=rate;
     g.gain.setValueAtTime(vel*x.g,t); g.gain.setValueAtTime(vel*x.g,t+dur); g.gain.setTargetAtTime(0,t+dur,rel); s.connect(g).connect(bus); s.start(t,x.off); s.stop(t+dur+rel*7);
     const rec={s,g}; this.live.add(rec); s.onended=()=>this.live.delete(rec); },
   near:(list,m)=>list.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a),
-  note(m,t,d,v){ const k=this.near(PIANO,m); this.hit("piano"+k,this.piano,t,d,v,2**((m-k)/12),.12); },
+  note(m,t,d,v){ const p=PIANOS[this.now], [k,c]=p.ks.reduce((a,b)=>Math.abs(b[0]-m)<Math.abs(a[0]-m)?b:a); this.hit(this.now+k,this.piano,t,d,v,2**((m-k-c/100)/12),.12); },
   low(m,t,d,v){ const k=this.near(BASS,m); this.hit("bass"+k,this.bass,t,d,v,2**((m-k)/12),.05); },
   event(e,t0,spb,drums){ const t=t0+e.b*spb;
     if(e.k==="piano") e.ns.forEach((m,i)=>this.note(m,t+i*.006,e.d*spb,e.v)); else if(e.k==="bass") this.low(e.m,t,e.d*spb,e.v);
@@ -235,11 +240,14 @@ function check(){ silence(); const r=R, l=r.l; r.done=true; r.playing=false; r.b
 
 /* ---------------- settings ---------------- */
 $("#gearBtn").onclick=()=>{ const seg=(k,o)=>`<div class="seg" role="group">${o.map(([v,t])=>`<button data-k="${k}" data-v="${v}" class="${S[k]===v?"on":""}" aria-pressed="${S[k]===v}">${t}</button>`).join("")}</div>`, tog=(k,t,d)=>`<label class="opt"><span>${t}<small>${d}</small></span><input type="checkbox" data-c="${k}" ${S[k]?"checked":""}><i class="sw"></i></label>`;
-  sheet(`<span class="lbl">SETTINGS</span><div style="height:10px"></div><div class="opt"><span>Name chords by</span>${seg("names",[["numbers","Number"],["names","Letter"]])}</div><div class="opt"><span>Voicings<small>Auto starts plain, then adds 9ths and 13ths</small></span>${seg("voicing",[["auto","Auto"],["plain","Plain"],["jazz","Jazz"]])}</div>
+  sheet(`<span class="lbl">PIANO</span><div class="pianos" role="group" aria-label="Piano sound">${Object.entries(PIANOS).map(([k,p])=>`<button data-p="${k}" class="${S.piano===k?"on":""}" aria-pressed="${S.piano===k}"><b>${p.name}</b><small>${p.sub}</small></button>`).join("")}</div><p id="pMsg" role="status">Tap one to hear it.</p><span class="lbl">SETTINGS</span><div style="height:10px"></div><div class="opt"><span>Name chords by</span>${seg("names",[["numbers","Number"],["names","Letter"]])}</div><div class="opt"><span>Voicings<small>Auto starts plain, then adds 9ths and 13ths</small></span>${seg("voicing",[["auto","Auto"],["plain","Plain"],["jazz","Jazz"]])}</div>
    <label class="opt"><span>Tempo<small id="bpmL">${S.bpm} beats a minute</small></span><input type="range" id="bpm" min="60" max="180" step="5" value="${S.bpm}"></label>${tog("timed","Answer in time","Four bars, one listen, no stopping")}${tog("walk","Walking bass","Off: roots and fifths, easier to follow")}${tog("drums","Drums","Ride and hi-hat in the four-bar rounds")}${tog("bite","Phone speaker bass","Adds bite so small speakers carry it")}<button class="go" id="shX">DONE</button>`);
+  $$("#sheet [data-p]").forEach(b=>b.onclick=async()=>{ const k=S.piano=b.dataset.p; save(); Snd.ctx(); silence(); $$("#sheet [data-p]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); });
+    const say=t=>{ const p=$("#pMsg"); if(p) p.textContent=t; }; say("Loading…"); const ok=await ready(); if(S.piano!==k||!$("#pMsg")||$("#scrim").hidden) return; if(!ok){ say("That piano didn't load. Check your connection and tap it again."); return; }
+    say(`${PIANOS[k].name}, playing a ii–V–I.`); run(M.arrange(["ii","V","I"],{n:"E♭"},{voicing:"jazz"}),12,60/110); });
   $$("#sheet [data-k]").forEach(b=>b.onclick=()=>{ S[b.dataset.k]=b.dataset.v; save(); $$(`#sheet [data-k="${b.dataset.k}"]`).forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); }); });
   $$("#sheet [data-c]").forEach(c=>c.onchange=()=>{ S[c.dataset.c]=c.checked; save(); Snd.mix(); });
-  $("#bpm").oninput=e=>{ S.bpm=+e.target.value; $("#bpmL").textContent=S.bpm+" beats a minute"; save(); }; act("#shX",()=>{ $("#scrim").hidden=true; render(); }); };
+  $("#bpm").oninput=e=>{ S.bpm=+e.target.value; $("#bpmL").textContent=S.bpm+" beats a minute"; save(); }; act("#shX",()=>{ silence(); $("#scrim").hidden=true; render(); }); };
 
 render();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")) navigator.serviceWorker.register("./sw.js").catch(()=>{});

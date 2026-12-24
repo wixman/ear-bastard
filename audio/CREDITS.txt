@@ -1,5 +1,9 @@
-Piano: Salamander Grand Piano (Yamaha C5) by Alexander Holm, CC BY 3.0
-  https://creativecommons.org/licenses/by/3.0/ , via github.com/Tonejs/audio. Shortened, mixed to mono and re-encoded.
+Steinway: Steinway B from the Versilian Community Sample Library (github.com/sgossner/VCSL), CC0.
+Yamaha: Salamander Grand Piano (Yamaha C5) by Alexander Holm, CC BY 3.0.
+Upright: Upright piano KW (Kawai) by Gonzalo and Roberto, FreePats, CC0.
+Wurlitzer: Wurlitzer EP200 by Greg Sullivan (sullivang.net), CC BY 3.0.
 Double bass: D. Smolken's Double Bass (1958 Otto Rubner), Karoryfer Samples, CC0.
 Drums: Virtuosity Drums by Versilian Studios, CC0.
-Bass and drums taken from github.com/wixman/practice-room.
+
+CC BY 3.0: https://creativecommons.org/licenses/by/3.0/
+All pianos were shortened, matched for level and re-encoded. Bass and drums come from github.com/wixman/practice-room.
